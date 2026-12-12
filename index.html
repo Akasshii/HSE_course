@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Учебный план ФТиАД 2026–2028</title>
+  <link rel="stylesheet" href="theme.css">
+  <script defer src="syllabi.js"></script>
+  <script defer src="courses.js"></script>
+  <script defer src="plan-model.js"></script>
+  <script defer src="details.js"></script>
+  <script defer src="planner.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="identity">
+      <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+        <rect rx="9" width="36" height="36" fill="#293b54"/>
+        <path d="M8 10h12m-5 8h13M8 26h8" stroke="white" stroke-width="4" stroke-linecap="round"/>
+        <path d="M26 10h2M8 18h1m13 8h6" stroke="#83b5fa" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <div><h1>Учебный план</h1><p>ФТиАД <span>/</span> Набор 2026</p></div>
+    </div>
+    <button class="summary" id="summary" type="button" data-action="credits" aria-label="Расчёт кредитов"></button>
+    <nav aria-label="Справочная информация">
+      <button class="btn" type="button" data-action="help" aria-label="Как выбирать">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3h.01"/></svg>
+        <span>Как выбирать</span>
+      </button>
+      <a class="btn smartway" href="https://smartway.hse.ru/" target="_blank" rel="noopener noreferrer">SmartWay
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg>
+      </a>
+    </nav>
+  </header>
+
+  <noscript>Для работы календаря включи JavaScript.</noscript>
+  <p id="load-error" role="alert" hidden>Не удалось загрузить календарь. Проверь, что файлы сайта лежат рядом с index.html.</p>
+  <main id="planner" hidden>
+    <div class="toolbar" role="search" aria-label="Фильтры календаря">
+      <div class="modes" role="group" aria-label="Набор курсов">
+        <button type="button" data-action="mode" data-value="all" aria-pressed="true">Все курсы</button>
+        <button type="button" data-action="mode" data-value="plan" aria-pressed="false">Мой план</button>
+      </div>
+      <select aria-label="Период и условия выбора" id="period">
+        <option value="">Два года</option>
+        <option value="spring">Весна 2027</option>
+        <option value="three">Весна, внешние на 3 ЗЕ</option>
+        <option value="pool">Весна, 3 ЗЕ с карточкой МагоЛего</option>
+        <option value="1">1-й курс</option>
+        <option value="2">2-й курс</option>
+      </select>
+      <select aria-label="Программа" id="program">
+        <option value="">Все программы</option>
+        <option value="fintech">ФТиАД</option>
+        <option value="mlds">Искусственный интеллект</option>
+        <option value="mldp">МО в цифровом продукте</option>
+        <option value="ipii">Исследования и предпринимательство в ИИ</option>
+      </select>
+      <div class="topics" role="group" aria-label="Фильтр по теме">
+        <button type="button" data-action="topic" data-value="MLOps" aria-pressed="false">MLOps</button>
+        <button type="button" data-action="topic" data-value="Агенты" aria-pressed="false">Агенты</button>
+        <button type="button" data-action="topic" data-value="GPU" aria-pressed="false">GPU</button>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+        <input type="search" id="query" aria-label="Поиск по названию, преподавателю и темам" autocomplete="off" placeholder="Курс или преподаватель">
+      </label>
+      <button class="reset" type="button" data-action="reset" id="reset" title="Сбросить фильтры" aria-label="Сбросить фильтры" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>
+      </button>
+      <button class="btn layout" type="button" data-action="layout" id="layout" title="Показать годы друг под другом" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 9h18"/></svg>
+        <span>Крупнее</span>
+      </button>
+    </div>
+    <div id="viewport" class="viewport" tabindex="0" role="region" aria-label="Календарь на восемь модулей">
+      <div class="board" id="board"></div>
+      <div id="empty" class="empty" hidden>
+        <p>По этим условиям курсов нет.</p>
+        <button type="button" class="btn" data-action="reset">Сбросить фильтры</button>
+      </div>
+    </div>
+    <footer>
+      <span id="save-note"></span>
+      <span class="tip">Название открывает карточку. Плюс добавляет предмет в план.</span>
+      <button type="button" data-action="sources">Источники и ограничения</button>
+    </footer>
+    <div id="feedback" role="status" aria-live="polite" class="sr"></div>
+  </main>
+  <dialog id="drawer" aria-labelledby="detail-title">
+    <header class="drawer-header">
+      <strong id="drawer-heading"></strong>
+      <button type="button" id="close" aria-label="Закрыть" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <div id="detail-content" class="detail-body"></div>
+    <div id="detail-actions" class="detail-actions"></div>
+  </dialog>
+</body>
+</html>

@@ -126,10 +126,8 @@
     </div>`;
   }
 
-  function assessment(course, data) {
-    // У семинара ФТиАД формула для второго года набора 2026 опубликована в карточке первого года.
-    const source = course.assessmentSource ? data.courses.find(c => c.id === course.assessmentSource) : course;
-    if (!source?.assessments?.length) {
+  function assessment(course, source) {
+    if (!source.assessments?.length) {
       return paragraph(course.grading || (course.syllabusUrl
         ? "В открытой карточке ВШЭ нет формулы итоговой оценки."
         : "Подтвердить формулу итоговой оценки не удалось."));
@@ -140,33 +138,45 @@
     const shown = current.length ? current : source.assessments.filter(g => g.year === "2026/2027");
     const others = source.assessments.filter(g => !shown.includes(g));
     const notice = !current.length && secondYear ? "Условия на 2027/28 пока не опубликованы в этой карточке." : "";
-    return paragraph(notice) + shown.map(gradeRow).join("")
+    const label = shown.some(row => row.formula) ? '<p class="formula-caption">Формула из программы ВШЭ</p>' : "";
+    return paragraph(notice) + label + shown.map(gradeRow).join("")
       + original(source.syllabusUrl, "intermediate_certification", "Аттестация на сайте ВШЭ")
-      + controls(source)
       + (others.length ? fold("Другие периоды в программе", others.map(gradeRow).join("")) : "");
   }
 
-  function controls(course) {
-    if (!course.controls?.length) return "";
-    const rows = course.controls.map(c => `<li>
-      <strong>${escape(c.name)}</strong>
-      <span class="control-type${c.blocking ? " over" : ""}">${c.blocking ? "Блокирующий" : "Неблокирующий"}</span>
-      ${c.note ? `<small>${escape(c.note)}</small>` : ""}
+  function controls(course, source) {
+    if (!source.controls?.length) return "";
+    const rows = source.controls.map(c => `<li>
+      <div class="control-heading">
+        <strong>${escape(c.name)}</strong>
+        <span class="control-type${c.blocking ? " over" : ""}">${c.blocking ? "Блокирующий" : "Неблокирующий"}</span>
+      </div>
+      ${c.note ? paragraph(c.note) : '<p class="control-missing">В разделе «Элементы контроля» описания нет.</p>'}
     </li>`).join("");
-    const blocking = course.controls.filter(c => c.blocking);
+    const blocking = source.controls.filter(c => c.blocking);
     const status = blocking.length
       ? `<p class="advisory">Блокирующий элемент — ${escape(blocking.map(c => c.name).join(", "))}.</p>`
       : "";
-    const note = course.assessments.length > 1
-      ? paragraph("Список общий для нескольких периодов. Состав оценки за нужный модуль указан выше.") : "";
-    return status + fold(`Элементы контроля (${course.controls.length})`,
-      note + `<ul class="control-list">${rows}</ul>` + original(course.syllabusUrl, "controls", "Полные условия работ"));
+    let note = "";
+    if (source !== course) {
+      note = "Задания приведены из программы для набора 2026, где опубликована формула второго года. Список охватывает оба года.";
+    } else if (source.assessments?.length > 1) {
+      note = "Список общий для нескольких периодов. Состав оценки за нужный модуль указан выше.";
+    }
+    return section(`Задания и контроль (${source.controls.length})`, paragraph(note) + paragraph(source.controlsNote) + status
+      + `<ul class="control-list">${rows}</ul>`
+      + original(source.syllabusUrl, "controls", "Элементы контроля на сайте ВШЭ"), "course-controls");
   }
 
   function syllabus(course) {
     const sections = [];
     if (course.topics?.length) {
-      const topics = course.topics.map(topic => `<li>${escape(topic)}</li>`).join("");
+      const topics = course.topics.map((topic, index) => {
+        const detail = course.topicDetails?.[index];
+        return detail
+          ? `<li><strong>${escape(topic)}</strong><small>${escape(detail)}</small></li>`
+          : `<li>${escape(topic)}</li>`;
+      }).join("");
       sections.push(section(`Темы курса (${course.topics.length})`,
         `<ol class="topic-list">${topics}</ol>` + original(course.syllabusUrl, "sections", "Содержание на сайте ВШЭ"), "course-topics"));
     }
@@ -181,9 +191,10 @@
     return sections.join("");
   }
 
-  function jumps(course) {
+  function jumps(course, source) {
     const targets = [["course-intro", "Описание"], ["course-grade", "Оценка"]];
     if (course.topics?.length) targets.push(["course-topics", "Темы"]);
+    if (source.controls?.length) targets.push(["course-controls", "Задания"]);
     targets.push(["course-staff", "Преподаватели"]);
     return `<div class="detail-jumps">${targets.map(([id, label]) =>
       `<button type="button" data-action="jump" data-value="${id}">${label}</button>`).join("")}</div>`;
@@ -202,25 +213,28 @@
       "course-staff"
     );
     const schedule = items(course.schedule) + paragraph(course.scheduleNote);
-    const workload = paragraph(course.workload) + paragraph(course.prerequisites);
+    // У семинара ФТиАД формула для второго года набора 2026 опубликована в карточке первого года.
+    const source = course.assessmentSource ? data.courses.find(c => c.id === course.assessmentSource) || course : course;
+    const workload = paragraph(source.controls?.length ? "" : course.workload) + paragraph(course.prerequisites);
 
     return `
       <h2 id="detail-title">${escape(course.title)}</h2>
       <div class="detail-meta">${metadata.map((value) => `<span>${escape(value)}</span>`).join("")}</div>
-      ${jumps(course)}
+      ${jumps(course, source)}
       <div class="course-intro" id="course-intro" tabindex="-1">
         ${course.alternativeOnly || course.referenceOnly ? advisories(course) : ""}
         ${paragraph(course.description || "В открытой карточке ВШЭ нет описания курса.")}
-        ${course.syllabusUrl ? original(course.syllabusUrl, course.description ? "annotation" : "", "Оригинал ВШЭ за 2026/27") : ""}
+        ${course.syllabusUrl ? original(course.syllabusUrl, "", "Полная карточка ВШЭ за 2026/27") : ""}
         ${course.awards?.length ? `<div class="awards">Критерии, по которым ВШЭ отметила курс как лучший${items(course.awards)}</div>` : ""}
       </div>
-      ${section("Как ставится оценка", assessment(course, data), "course-grade")}
+      ${section("Как ставится оценка", assessment(course, source), "course-grade")}
       ${syllabus(course)}
+      ${controls(course, source)}
       ${program}
       ${course.alternativeOnly || course.referenceOnly ? "" : advisories(course)}
       ${external ? externalInformation(course) : ""}
       ${schedule ? section("Дни и часы занятий", schedule) : ""}
-      ${section("Сложность и нагрузка", workload || "<p>Состав заданий и требования к подготовке подтвердить не удалось.</p>")}
+      ${workload ? section("Нагрузка и подготовка", workload) : ""}
       ${course.notes?.length ? section("Примечания", items(course.notes)) : ""}
       ${section("Источники", sources(course.sources) || "<p>Ссылки на источники отсутствуют.</p>")}
     `;

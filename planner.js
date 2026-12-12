@@ -56,7 +56,7 @@
     return normalize([
       course.title, labels[course.id], course.description, course.workload,
       data.programs[course.program], programLabels[course.program], course.program,
-      ...staff.map(person => person.name), ...(course.topics || []), ...(course.tags || []),
+      ...staff.map(person => person.name), ...(course.topics || []), ...Object.values(course.topicDetails || {}), ...(course.tags || []),
       course.goal, ...(course.outcomes || []), ...(course.authors || []),
       ...(course.controls || []).map(control => [control.name, control.note].join(" "))
     ].filter(Boolean).join(" "));
